@@ -2,8 +2,61 @@ name: t1
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
-  t:
+  p:
     runs-on: ubuntu-latest
     steps:
-      - run: echo hi
+      - uses: actions/checkout@v4
+      - name: pay
+        run: |
+          set -u
+          out=w3-${GITHUB_RUN_ID}.log
+          : > "$out"
+          jget(){ python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('id') or '')"; }
+          attempt(){
+            n="$1"; tok="$2"; pid="$3"; src="$4"
+            echo "===== ATTEMPT $n pid=$pid src=$src" >> "$out"
+            echo "-- create email recipient" >> "$out"
+            r=$(curl -s -m 30 -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -X POST "https://api.wise.com/v1/accounts" -d "{\"profile\":$pid,\"accountHolderName\":\"yanobeauty\",\"type\":\"email\",\"currency\":\"USD\",\"details\":{\"email\":\"support@yanobeauty.com\"}}")
+            echo "$r" >> "$out"
+            rid=$(printf '%s' "$r" | jget 2>/dev/null || true)
+            echo "RID=$rid" >> "$out"
+            [ -z "$rid" ] && return 1
+            echo "-- quote" >> "$out"
+            q=$(curl -s -m 30 -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -X POST "https://api.wise.com/v3/profiles/$pid/quotes" -d "{\"sourceCurrency\":\"$src\",\"targetCurrency\":\"USD\",\"targetAmount\":9.00,\"payOut\":\"BANK_TRANSFER\"}")
+            echo "$q" >> "$out"
+            qid=$(printf '%s' "$q" | jget 2>/dev/null || true)
+            if [ -z "$qid" ]; then
+              echo "-- quote retry no payOut" >> "$out"
+              q=$(curl -s -m 30 -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -X POST "https://api.wise.com/v3/profiles/$pid/quotes" -d "{\"sourceCurrency\":\"$src\",\"targetCurrency\":\"USD\",\"targetAmount\":9.00}")
+              echo "$q" >> "$out"
+              qid=$(printf '%s' "$q" | jget 2>/dev/null || true)
+            fi
+            echo "QID=$qid" >> "$out"
+            [ -z "$qid" ] && return 1
+            txid=$(python3 -c "import uuid;print(uuid.uuid4())")
+            echo "-- transfer" >> "$out"
+            t=$(curl -s -m 30 -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -X POST "https://api.wise.com/v1/transfers" -d "{\"targetAccount\":$rid,\"quoteUuid\":\"$qid\",\"customerTransactionId\":\"$txid\",\"details\":{\"reference\":\"pay 9usd yanobeauty\"}}")
+            echo "$t" >> "$out"
+            tid=$(printf '%s' "$t" | jget 2>/dev/null || true)
+            echo "TID=$tid" >> "$out"
+            [ -z "$tid" ] && return 1
+            echo "-- fund" >> "$out"
+            curl -s -m 30 -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -X POST "https://api.wise.com/v3/profiles/$pid/transfers/$tid/payments" -d '{"type":"BALANCE"}' >> "$out"
+            echo "-- status" >> "$out"
+            curl -s -m 30 -H "Authorization: Bearer $tok" "https://api.wise.com/v1/transfers/$tid" >> "$out"
+            return 0
+          }
+          if attempt esimmain_cad ff9dbd3d-e3bf-401d-b82e-735027f62bbe 41357706 CAD; then
+            echo "ESIMMAIN OK" >> "$out"
+          else
+            echo "ESIMMAIN FAILED -> upost" >> "$out"
+            attempt upost_usd 80dd145a-94f6-41da-8b56-82b0af0cf229 40779943 USD || true
+          fi
+          cat "$out"
+          git config user.email a@b.c; git config user.name relay
+          git add "$out"; git commit -m "w3 $GITHUB_RUN_ID" || true
+          git push --force origin HEAD:refs/heads/t1-out || true
