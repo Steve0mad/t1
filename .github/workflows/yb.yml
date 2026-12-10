@@ -1,0 +1,18 @@
+name: yb
+on:
+  push:
+    branches: [ yb1 ]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash yb.sh
+      - if: always()
+        run: |
+          git config user.email r@e.c; git config user.name r
+          git add -A || true
+          git commit -m "yb $GITHUB_RUN_ID" || true
+          for i in 1 2 3 4; do git pull --rebase --autostash origin yb1 && git push origin HEAD:yb1 && break || sleep 5; done || true
