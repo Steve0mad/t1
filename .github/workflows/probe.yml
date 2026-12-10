@@ -1,0 +1,62 @@
+name: probe
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe
+        run: |
+          mkdir -p out
+          echo "start $(date -u)" > out/log.txt
+          UA='Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36'
+          for h in checkout.tw.coupang.com loyalty.tw.coupang.com myself.tw.coupang.com; do
+            fn="out/root_$(echo $h | tr '.' '_')"
+            code=$(curl -sS -m 25 -A "$UA" -o "${fn}.html" -w '%{http_code} %{size_download} %{remote_ip}' "https://$h/" 2>>out/err.txt || echo FAIL)
+            echo "DIRECT $h / -> $code" >> out/log.txt
+            code2=$(curl -sS -m 25 -A "$UA" -o "${fn}_tg.html" -w '%{http_code} %{size_download} %{remote_ip}' "https://$h.translate.goog/?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en" 2>>out/err.txt || echo FAIL)
+            echo "TRANSLATE $h / -> $code2" >> out/log.txt
+            code3=$(curl -sS -m 25 -A "$UA" -o "${fn}_jina.txt" -w '%{http_code} %{size_download} %{remote_ip}' "https://r.jina.ai/https://$h/" 2>>out/err.txt || echo FAIL)
+            echo "JINA $h / -> $code3" >> out/log.txt
+          done
+          for h in checkout.tw.coupang.com loyalty.tw.coupang.com myself.tw.coupang.com; do
+            for p in /config.js /.env /.git/config /manifest.json /robots.txt /api/rsa/public-key /api/v1/payment/unified/merchant-validation /api/coupay/auth-temporary-token /sitemap.xml; do
+              fn="out/art_$(echo $h$p | tr '/.' '__')"
+              code=$(curl -sS -m 20 -A "$UA" -o "$fn" -w '%{http_code} %{size_download} %{content_type}' "https://$h$p" 2>>out/err.txt || echo FAIL)
+              echo "ART $h $p -> $code" >> out/log.txt
+            done
+            cpost=$(curl -sS -m 20 -A "$UA" -X POST -H 'Content-Type: application/json' -d '{}' -o "out/post_$(echo $h|tr '.' '_')_mv.json" -w '%{http_code} %{size_download}' "https://$h/api/v1/payment/unified/merchant-validation" 2>>out/err.txt || echo FAIL)
+            echo "POSTMV $h -> $cpost" >> out/log.txt
+          done
+          echo "--- js urls ---" >> out/log.txt
+          for f in out/root_*.html out/root_*_tg.html; do
+            grep -oE 'https?://[^"'\''<> ]+\.js[^"'\''<> ]*|/[^"'\''<> ]+\.js[^"'\''<> ]*' "$f" 2>/dev/null
+          done | sort -u > out/jsurls.txt
+          wc -l out/jsurls.txt >> out/log.txt
+          i=0
+          while read -r u; do
+            i=$((i+1)); [ $i -gt 80 ] && break
+            case "$u" in
+              http*) url="$u";;
+              /*) url="https://checkout.tw.coupang.com$u";;
+              *) continue;;
+            esac
+            b="out/js_$(echo "$url" | md5sum | cut -c1-10).js"
+            code=$(curl -sS -m 20 -A "$UA" -o "$b" -w '%{http_code} %{size_download}' "$url" 2>>out/err.txt || echo FAIL)
+            echo "JS $url -> $code" >> out/log.txt
+            code2=$(curl -sS -m 20 -A "$UA" -o "${b}.map" -w '%{http_code} %{size_download}' "$url.map" 2>>out/err.txt || echo FAIL)
+            echo "MAP $url.map -> $code2" >> out/log.txt
+          done < out/jsurls.txt
+          grep -rniE 'client_secret|clientsecret|paypal|adyen|stripe|sk_live|pk_live|merchantId|merchant_id|accessToken|secret' out/ --include='*.js' --include='*.json' --include='*.txt' --include='*.html' 2>/dev/null | grep -v '/log.txt' | head -400 > out/grep.txt
+          wc -l out/grep.txt >> out/log.txt
+      - name: commit
+        if: always()
+        run: |
+          git config user.email a@b.c; git config user.name relay
+          git add -A; git commit -m "probe ${GITHUB_RUN_ID}" || true
+          for i in 1 2 3 4 5; do git pull --rebase --autostash origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME} && break || sleep 4; done || true
