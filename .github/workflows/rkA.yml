@@ -1,0 +1,24 @@
+name: rkA
+on:
+  push:
+    branches: [ main ]
+    paths: [ rkA.sh ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rkA21191
+  cancel-in-progress: false
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash rkA.sh
+      - if: always()
+        run: |
+          cp out.log "rkA-${GITHUB_RUN_ID}.log" || true
+          git config user.email r@e.c; git config user.name r
+          git add "rkA-${GITHUB_RUN_ID}.log" || true
+          git commit -m "rkA ${GITHUB_RUN_ID}" || true
+          for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push && break; sleep 4; done || true
