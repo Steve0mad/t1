@@ -1,6 +1,7 @@
 name: pv
 on:
   push:
+    branches: [ main ]
   workflow_dispatch:
 permissions:
   contents: write
@@ -101,6 +102,7 @@ AYrQ8d79Xnf7DK2l3XMVIfg81lkQTdTCMclW6ZvtA0ipHDASdgGM6smXsKgjz_3Mq6tXLbl1WGfccaOa
 EOFPAIRS
           echo done >> $out
       - name: commit
+        if: always()
         run: |
           git config user.email a@b.c; git config user.name relay
           git add pv-*.log; git commit -m "pv ${GITHUB_RUN_ID}" || true; git push
