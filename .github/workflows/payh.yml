@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ '.github/workflows/payh.yml', 'pph.py' ]
+    paths: [ '.github/workflows/payh.yml', 'pph.py', 'runwrap.py' ]
 permissions:
   contents: write
 concurrency:
@@ -18,7 +18,7 @@ jobs:
         env:
           GT: ${{ github.token }}
         run: |
-          python3 pph.py || true
+          python3 -u runwrap.py || true
           cp out.log "res-${GITHUB_RUN_ID}.log" || true
       - name: commit
         if: always()
