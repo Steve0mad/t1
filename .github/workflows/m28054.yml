@@ -1,0 +1,23 @@
+name: m28054
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ 'm28054.py', '.github/workflows/m28054.yml' ]
+permissions:
+  contents: write
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        env:
+          GT: ${{ github.token }}
+        run: |
+          python3 -u m28054.py || true
+      - name: commit
+        if: always()
+        run: |
+          git config user.email a@b.c; git config user.name relay
+          for i in 1 2 3 4; do git add -A; git commit -m "m28054 ${GITHUB_RUN_ID}" || true; git pull --rebase --autostash || true; git push && break; sleep 4; done
