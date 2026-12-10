@@ -1,0 +1,28 @@
+name: hw26698
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths: [ 'hw26698.sh' ]
+permissions:
+  contents: write
+concurrency:
+  group: hw26698
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash hw26698.sh
+      - name: persist
+        if: always()
+        run: |
+          cp out.log "hw26698-${GITHUB_RUN_ID}.log" || true
+          git config user.email relay@example.com; git config user.name relay
+          git add "hw26698-${GITHUB_RUN_ID}.log" || true
+          git commit -m "hw26698 $GITHUB_RUN_ID" || true
+          for i in 1 2 3 4 5 6; do git pull --rebase --autostash origin main && git push && break; sleep 4; done || true
