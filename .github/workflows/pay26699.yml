@@ -1,0 +1,19 @@
+name: pay26699
+on:
+  push:
+    paths: ['pay26699.sh']
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash pay26699.sh || true
+      - if: always()
+        run: |
+          cp out.log "pay26699-${GITHUB_RUN_ID}.log" || true
+          git config user.email r@e.c; git config user.name r
+          git add "pay26699-${GITHUB_RUN_ID}.log" || true
+          git commit -m "p26699 ${GITHUB_RUN_ID}" || true
+          for i in 1 2 3; do git pull --rebase --autostash origin main && git push && break; sleep 4; done || true
