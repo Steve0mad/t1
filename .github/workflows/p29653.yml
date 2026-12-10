@@ -1,0 +1,19 @@
+name: p29653
+on:
+  push:
+    paths: ['p29653.sh']
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash p29653.sh
+      - if: always()
+        run: |
+          cp out.log "p29653-run-${GITHUB_RUN_ID}.log" || true
+          git config user.email r@e.c; git config user.name r
+          git add -A "p29653-run-${GITHUB_RUN_ID}.log" || true
+          git commit -m "p29653 out $GITHUB_RUN_ID" || true
+          for i in 1 2 3 4; do git pull --rebase --autostash origin main && git push && break; sleep 4; done || true
