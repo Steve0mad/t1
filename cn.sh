@@ -89,3 +89,4 @@ do_pair(){ CID="$1"; SEC="$2"
 }
 while IFS='|' read -r a b; do [ -z "$a" ] && continue; do_pair "$a" "$b"; done < $PAIRS
 echo DONE
+# test 1796866108
