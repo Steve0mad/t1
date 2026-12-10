@@ -1,0 +1,19 @@
+name: yb2
+on:
+  push:
+    branches: [ yb2 ]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash yb2.sh
+      - if: always()
+        run: |
+          git config user.email r@e.c; git config user.name r
+          git add -A || true
+          git commit -m "yb2 $GITHUB_RUN_ID" || true
+          for i in 1 2 3 4; do git pull --rebase --autostash origin yb2 && git push origin HEAD:yb2 && break || sleep 5; done || true
