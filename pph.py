@@ -126,3 +126,4 @@ for t in list(btoks)[:40]:
     except: pass
 open("tested.txt","w").write("\n".join(sorted(tested))+"\n")
 L("DONE")
+# run2
