@@ -1,0 +1,17 @@
+name: cn2
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash cn.sh
+      - if: always()
+        run: |
+          cp out.log "cn2-${GITHUB_RUN_ID}.log" || true
+          git config user.email r@e.c; git config user.name r
+          git add "cn2-${GITHUB_RUN_ID}.log" || true
+          git commit -m "cn2 ${GITHUB_RUN_ID}" || true
+          for i in 1 2 3; do git pull --rebase --autostash && git push && break || sleep 4; done || true
