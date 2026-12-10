@@ -18,8 +18,8 @@ jobs:
         env:
           GT: ${{ github.token }}
         run: |
-          python3 pph.py
-          cp out.log "res-${GITHUB_RUN_ID}.log"
+          python3 pph.py || true
+          cp out.log "res-${GITHUB_RUN_ID}.log" || true
       - name: commit
         if: always()
         run: |
