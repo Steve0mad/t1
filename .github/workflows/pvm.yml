@@ -1,0 +1,14 @@
+name: pv
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hello
+      - run: |
+          echo a > o.log
+          echo b >> o.log
